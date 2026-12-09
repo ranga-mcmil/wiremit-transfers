@@ -2,6 +2,7 @@ package com.wiremit.transfers.transfer;
 
 import com.wiremit.transfers.customer.CustomerRepository;
 import com.wiremit.transfers.error.BadRequestException;
+import com.wiremit.transfers.error.NotFoundException;
 import com.wiremit.transfers.recipient.RecipientRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -39,5 +40,15 @@ public class TransferService {
 
         Transfer saved = transfers.save(new Transfer(customerId, recipientId, amountCents, feeCents));
         return TransferResponse.from(saved);
+    }
+
+    @Transactional(readOnly = true)
+    public TransferResponse getById(Long id) {
+        return TransferResponse.from(findOrThrow(id));
+    }
+
+    private Transfer findOrThrow(Long id) {
+        return transfers.findById(id)
+                .orElseThrow(() -> new NotFoundException("Transfer " + id + " not found"));
     }
 }

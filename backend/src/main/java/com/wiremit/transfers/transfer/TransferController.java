@@ -2,6 +2,8 @@ package com.wiremit.transfers.transfer;
 
 import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RestController;
@@ -23,5 +25,10 @@ public class TransferController {
         return ResponseEntity
                 .created(URI.create("/transfers/" + created.id()))
                 .body(created);
+    }
+
+    @GetMapping("/transfers/{id}")
+    public TransferResponse getById(@PathVariable Long id) {
+        return transferService.getById(id);
     }
 }
