@@ -63,6 +63,15 @@ _TODO_
   resource so there is a single source of truth.
 - **Each test starts from a known state** (`@Sql` truncates and reloads fixed data).
 
+- **Multi-stage Dockerfile** (JDK to build, JRE to run), dependencies cached in their
+  own layer, the app runs as a non-root user.
+- **Compose waits for a database health check** before starting the API, so startup
+  is reliable. Schema and seed data load through Postgres' init folder.
+- **No database volume on purpose**, so `docker compose down` gives a clean, seeded
+  database for demos. A real deployment would add a persistent volume.
+- **CI runs the tests and a Docker Compose smoke test** on every push, proving the
+  README's start command works on a clean machine.
+
 
 
 ## Assumptions
@@ -90,7 +99,20 @@ _TODO_
 
 ## How to run
 
-_TODO_
+Requires Docker.
+
+    cp .env.example .env
+    docker compose up --build
+
+The API is then available at http://localhost:8080 (try `GET /health`). PostgreSQL
+starts first; `db/schema.sql` and `db/seed.sql` are loaded automatically on first start.
+
+Run the three reporting queries:
+
+    docker compose exec db psql -U transfers_user -d transfers -f /db/queries.sql
+
+Reset to a fresh, re-seeded database: `docker compose down && docker compose up`.
+Ready-made requests for every endpoint are in `requests.http`.
 
 ## How to run the tests
 
