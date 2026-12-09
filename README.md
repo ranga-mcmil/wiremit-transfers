@@ -57,6 +57,12 @@ _TODO_
 - **`/health` runs a real database check with a short timeout** and returns 503
   when the database is unreachable.
 
+- **Tests run against real PostgreSQL (Testcontainers), not H2.** The schema relies on
+  Postgres features (composite foreign key, `CHECK` constraints, `TIMESTAMPTZ`); testing
+  on a different database would prove little. `db/schema.sql` is reused as a test
+  resource so there is a single source of truth.
+- **Each test starts from a known state** (`@Sql` truncates and reloads fixed data).
+
 
 
 ## Assumptions
@@ -88,11 +94,20 @@ _TODO_
 
 ## How to run the tests
 
-_TODO_
+
+Requires Docker (the integration tests start a real PostgreSQL with Testcontainers).
+
+    cd backend
+    ./mvnw test
+
+- **Unit tests:** `FeeCalculatorTest` (the fee rules and boundaries) and `MoneyTest`.
+- **Integration tests:** every endpoint, including invalid input, 404 and 409 cases,
+  run through MockMvc against a real PostgreSQL 16 container loaded with `db/schema.sql`.
 
 ## What I didn't finish
 
-_TODO_
+- The "database unreachable → `/health` returns 503" path was verified manually, not
+  by an automated test.
 
 ## What I'd do next
 
