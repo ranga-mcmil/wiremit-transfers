@@ -23,10 +23,24 @@ _TODO_
   applied; (3) `round()` dropped the cents; (4) Python's `round()` uses banker's
   rounding, not half-up; (5) floats were used for money.
 
+- **Hand-written schema (`db/schema.sql`) with constraints enforcing the business
+  rules** (amount range, minimum fee, total = amount + fee, valid statuses).
+  The database rejects bad data even if application code has a bug.
+- **Composite foreign key `(recipient_id, customer_id)`** guarantees a transfer's
+  recipient belongs to the sending customer. The API also checks this to return a
+  friendly 400.
+- **`TIMESTAMPTZ` for all timestamps; status is `VARCHAR` + `CHECK`** (easier to
+  evolve than a native enum).
+
 ## Assumptions
 
 - The fee is rounded **half-up** to the nearest cent (e.g. 3% of USD 101.50
   is 3.045, which becomes 3.05).
+- Query (b) counts only transfers that are not `FAILED` or `CANCELLED`
+  (no money moved). Change the `NOT IN` list in `db/queries.sql` to alter this.
+- "This month" is calendar month in UTC (the Postgres default in Docker).
+- Seed timestamps are relative to `NOW()`; run early in a month and some
+  "this month" rows fall into the previous month.
 
 ## How to run
 
