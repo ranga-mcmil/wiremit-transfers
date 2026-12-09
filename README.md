@@ -306,7 +306,7 @@ Requires Docker.
 
 The API is then available at http://localhost:8080 (try `GET /health`). PostgreSQL
 starts first; `db/schema.sql` and `db/seed.sql` are loaded automatically on first start.
-Ready-made requests for every endpoint are in `requests.http`.
+
 
 Run the three reporting queries:
 
