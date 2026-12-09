@@ -5,6 +5,9 @@ import com.wiremit.transfers.error.BadRequestException;
 import com.wiremit.transfers.error.ConflictException;
 import com.wiremit.transfers.error.NotFoundException;
 import com.wiremit.transfers.recipient.RecipientRepository;
+
+import java.util.List;
+
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -60,6 +63,19 @@ public class TransferService {
                     + " cannot be cancelled because its status is " + transfer.getStatus());
         }
         return TransferResponse.from(transfer);
+    }
+
+    @Transactional(readOnly = true)
+    public List<TransferResponse> listForCustomer(Long customerId, TransferStatus status) {
+        if (!customers.existsById(customerId)) {
+            throw new NotFoundException("Customer " + customerId + " not found");
+        }
+
+        List<Transfer> found = (status == null)
+                ? transfers.findByCustomerIdOrderByCreatedAtDesc(customerId)
+                : transfers.findByCustomerIdAndStatusOrderByCreatedAtDesc(customerId, status);
+
+        return found.stream().map(TransferResponse::from).toList();
     }
 
     private Transfer findOrThrow(Long id) {
