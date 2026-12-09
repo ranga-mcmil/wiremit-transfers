@@ -5,7 +5,7 @@ WORKDIR /workspace
 # Copy only what's needed to resolve dependencies first (cached unless pom.xml changes).
 COPY mvnw pom.xml ./
 COPY .mvn .mvn
-RUN chmod +x mvnw && ./mvnw -B dependency:go-offline
+RUN chmod +x mvnw
 
 # Now copy the source and build. Tests run in CI, not inside the image build.
 COPY src src
