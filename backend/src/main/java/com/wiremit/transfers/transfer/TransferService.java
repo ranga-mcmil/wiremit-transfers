@@ -1,0 +1,43 @@
+package com.wiremit.transfers.transfer;
+
+import com.wiremit.transfers.customer.CustomerRepository;
+import com.wiremit.transfers.error.BadRequestException;
+import com.wiremit.transfers.recipient.RecipientRepository;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+@Service
+public class TransferService {
+
+    private final TransferRepository transfers;
+    private final CustomerRepository customers;
+    private final RecipientRepository recipients;
+
+    public TransferService(TransferRepository transfers,
+                           CustomerRepository customers,
+                           RecipientRepository recipients) {
+        this.transfers = transfers;
+        this.customers = customers;
+        this.recipients = recipients;
+    }
+
+    @Transactional
+    public TransferResponse create(CreateTransferRequest request) {
+        Long customerId = request.customerId();
+        Long recipientId = request.recipientId();
+
+        if (!customers.existsById(customerId)) {
+            throw new BadRequestException("Customer " + customerId + " does not exist");
+        }
+        if (!recipients.existsByIdAndCustomerId(recipientId, customerId)) {
+            throw new BadRequestException(
+                    "Recipient " + recipientId + " does not exist or does not belong to customer " + customerId);
+        }
+
+        long amountCents = Money.toCents(request.amount());
+        long feeCents = FeeCalculator.calculateFeeCents(amountCents);
+
+        Transfer saved = transfers.save(new Transfer(customerId, recipientId, amountCents, feeCents));
+        return TransferResponse.from(saved);
+    }
+}

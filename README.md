@@ -41,6 +41,16 @@ _TODO_
   the related objects. Money fields are `updatable = false`.
 - **`open-in-view` is disabled** so database sessions don't leak into view rendering.
 
+- **Layered design:** controller (HTTP only) → service (business rules) → repository.
+  Exceptions are translated into JSON errors in one `@RestControllerAdvice`.
+- **DTOs (Java records) separate the API from the entities.** The API uses USD
+  decimals; storage and calculation use integer cents. Conversion happens only in
+  `Money`, using `BigDecimal` (never `double`).
+- **Business limits are enforced twice:** friendly validation errors in the API and
+  `CHECK` constraints in the database as the guarantee.
+
+
+
 ## Assumptions
 
 - The fee is rounded **half-up** to the nearest cent (e.g. 3% of USD 101.50
@@ -50,6 +60,13 @@ _TODO_
 - "This month" is calendar month in UTC (the Postgres default in Docker).
 - Seed timestamps are relative to `NOW()`; run early in a month and some
   "this month" rows fall into the previous month.
+
+- The amount range 10 to 1,000 is **inclusive**; amounts with more than 2 decimal
+  places are rejected rather than rounded.
+- A non-existent customer or a recipient owned by someone else in the **request
+  body** is a `400`. The error message deliberately doesn't reveal which of the
+  two it was for recipients, so recipient ids can't be probed.
+- Error responses all share the shape `{ "status", "message", "details" }`.
 
 ## How to run
 
