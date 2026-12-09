@@ -1,0 +1,104 @@
+.page {
+  max-width: 860px;
+  margin: 0 auto;
+  padding: 2rem 1rem;
+  font-family: system-ui, sans-serif;
+}
+
+.card {
+  border: 1px solid #ddd;
+  border-radius: 8px;
+  padding: 1rem 1.25rem;
+  margin-bottom: 1.5rem;
+}
+
+.form {
+  display: grid;
+  gap: 0.75rem;
+  max-width: 320px;
+}
+
+.form label {
+  display: grid;
+  gap: 0.25rem;
+  font-size: 0.9rem;
+}
+
+.form input {
+  padding: 0.4rem;
+  font-size: 1rem;
+}
+
+.form button {
+  padding: 0.65rem 1.25rem;
+  font-size: 1rem;
+  font-weight: 600;
+  color: #fff;
+  background: #1f9d55;
+  border: none;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.form button:hover:not(:disabled) {
+  background: #178045;
+}
+
+.form button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.table button {
+  padding: 0.25rem 0.75rem;
+  font-size: 0.8rem;
+  color: #8a1c1c;
+  background: #fff;
+  border: 1px solid #f5b5b5;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.table button:hover {
+  background: #fdecec;
+}
+
+.preview {
+  margin: 0;
+  color: #0a6b2d;
+  font-weight: 600;
+}
+
+.errors {
+  margin: 1rem 0 0;
+  padding: 0.75rem 1rem 0.75rem 2rem;
+  background: #fdecec;
+  border: 1px solid #f5b5b5;
+  border-radius: 6px;
+  color: #8a1c1c;
+}
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.9rem;
+}
+
+.table th,
+.table td {
+  text-align: left;
+  padding: 0.4rem 0.5rem;
+  border-bottom: 1px solid #eee;
+}
+
+.badge {
+  padding: 0.1rem 0.5rem;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.PENDING { background: #fff4d6; color: #7a5a00; }
+.PAID { background: #dcf5e4; color: #14602f; }
+.FAILED { background: #fdecec; color: #8a1c1c; }
+.CANCELLED { background: #eee; color: #555; }
