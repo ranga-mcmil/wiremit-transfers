@@ -2,6 +2,7 @@ package com.wiremit.transfers.transfer;
 
 import com.wiremit.transfers.customer.CustomerRepository;
 import com.wiremit.transfers.error.BadRequestException;
+import com.wiremit.transfers.error.ConflictException;
 import com.wiremit.transfers.error.NotFoundException;
 import com.wiremit.transfers.recipient.RecipientRepository;
 import org.springframework.stereotype.Service;
@@ -45,6 +46,20 @@ public class TransferService {
     @Transactional(readOnly = true)
     public TransferResponse getById(Long id) {
         return TransferResponse.from(findOrThrow(id));
+    }
+
+    @Transactional
+    public TransferResponse cancel(Long id) {
+        int updated = transfers.updateStatusIfCurrent(
+                id, TransferStatus.PENDING, TransferStatus.CANCELLED);
+
+        Transfer transfer = findOrThrow(id);   // 404 if the transfer never existed
+
+        if (updated == 0) {
+            throw new ConflictException("Transfer " + id
+                    + " cannot be cancelled because its status is " + transfer.getStatus());
+        }
+        return TransferResponse.from(transfer);
     }
 
     private Transfer findOrThrow(Long id) {
