@@ -1,0 +1,16 @@
+# Secrets: only .env.example is committed
+.env
+
+# Java / Maven build output
+target/
+
+# Node / Next.js
+node_modules/
+.next/
+
+# IDE and OS clutter
+.idea/
+.vscode/
+*.iml
+.DS_Store
+*.log
