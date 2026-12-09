@@ -49,6 +49,14 @@ _TODO_
 - **Business limits are enforced twice:** friendly validation errors in the API and
   `CHECK` constraints in the database as the guarantee.
 
+- **Cancel is a single atomic `UPDATE ... WHERE status = 'PENDING'`.** No
+  read-then-write race: if two requests cancel (or a payment lands) at the same
+  moment, only one wins and the other gets a 409.
+- **All HTTP error mapping lives in one `@RestControllerAdvice`**: 400
+  (validation / malformed input), 404 (missing resource), 409 (state conflict).
+- **`/health` runs a real database check with a short timeout** and returns 503
+  when the database is unreachable.
+
 
 
 ## Assumptions
@@ -68,6 +76,12 @@ _TODO_
   two it was for recipients, so recipient ids can't be probed.
 - Error responses all share the shape `{ "status", "message", "details" }`.
 
+- A missing customer in the URL path (`GET /customers/{id}/transfers`) is a `404`;
+  a missing customer in a request body is a `400`.
+- The `?status=` filter is case-sensitive (`PENDING`, `PAID`, `FAILED`,
+  `CANCELLED`); anything else returns `400` listing the allowed values.
+- Cancelling a transfer that is already `CANCELLED` returns `409`, not `200`.
+
 ## How to run
 
 _TODO_
@@ -82,4 +96,6 @@ _TODO_
 
 ## What I'd do next
 
-_TODO_
+- Pagination on the transfers list.
+- Idempotency keys on `POST /transfers` so retries can't create duplicates.
+- A catch-all handler so unexpected errors also use the `ApiError` shape.
