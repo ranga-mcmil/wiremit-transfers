@@ -32,6 +32,15 @@ _TODO_
 - **`TIMESTAMPTZ` for all timestamps; status is `VARCHAR` + `CHECK`** (easier to
   evolve than a native enum).
 
+- **`ddl-auto: validate`.** `db/schema.sql` is the source of truth; Hibernate only
+  checks that entities match it. Schema drift fails at startup.
+- **Configuration through environment variables** (`DB_URL`, `DB_USER`,
+  `DB_PASSWORD`); `.env` is git-ignored and `.env.example` documents the keys.
+- **Entities are small and read-mostly:** no Lombok, no setters, and foreign keys
+  are mapped as plain ids instead of `@ManyToOne`, since the service never needs
+  the related objects. Money fields are `updatable = false`.
+- **`open-in-view` is disabled** so database sessions don't leak into view rendering.
+
 ## Assumptions
 
 - The fee is rounded **half-up** to the nearest cent (e.g. 3% of USD 101.50
