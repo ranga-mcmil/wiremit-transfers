@@ -4,11 +4,205 @@ First version of a transfers service: customers send USD to saved recipients.
 A 3% fee applies (minimum USD 2.00); the customer pays amount + fee.
 Amounts must be between USD 10 and USD 1,000.
 
-> 🚧 Work in progress. Sections below are filled in as the project grows.
-
 ## Where I focused and why
 
-_TODO_
+I chose to focus on the **backend and the database**: correctness, data
+integrity and reliability. This is a payments service, and the cost of a bug
+there is real money, so I spent my time where mistakes hurt most.
+
+- **Money correctness.** Amounts are integer cents end to end, converted with
+  `BigDecimal` only at the API edge. I found five bugs in the original fee
+  function (listed under Key decisions) and rewrote it as a pure function
+  with boundary tests on both sides of the minimum-fee switch and the
+  half-cent rounding cases.
+- **Integrity enforced in the database, not just the code.** The business
+  rules (amount range, minimum fee, total = amount + fee, valid statuses) are
+  named `CHECK` constraints, and a composite foreign key guarantees a
+  recipient belongs to the sending customer. The API validates too, for
+  friendly errors, but the database is the guarantee.
+- **Concurrency.** Cancel is a single atomic `UPDATE ... WHERE status =
+  'PENDING'`, so two simultaneous cancels (or a payment landing at the same
+  moment) can't corrupt a transfer. One wins, the other gets a 409.
+- **Predictable behaviour.** A layered design, one error format, and every
+  status code (400/404/409/503) mapped in a single place, with edge cases
+  written down under Assumptions.
+- **Reporting queries.** The three required queries are written with the
+  traps in mind (`NOT EXISTS` instead of `NOT IN`, half-open date ranges,
+  decimal division for cents) and the seed data is designed to exercise each.
+- **Tests I can trust.** Integration tests run against a real PostgreSQL via
+  Testcontainers, because the schema depends on Postgres features that H2
+  would not exercise.
+- **Easy to run and verify.** One `docker compose up --build` starts
+  everything, and CI runs the tests plus a Compose smoke test on every push.
+
+**Deliberately lighter:** the frontend. It is a single time-boxed page that
+shows the API working (create with a fee preview, list, cancel). It has no
+automated tests and duplicates the fee rule for the live preview. I also left
+out pagination, authentication and idempotency keys; they are listed under
+"What I'd do next".
+
+## API Reference
+
+Base URL: `http://localhost:8080`
+
+Conventions:
+
+- Request and response bodies are JSON.
+- Money is expressed in **USD decimals** with two places (`66.67`); internally
+  it is stored as integer cents.
+- Timestamps are ISO-8601 in UTC, e.g. `2026-12-09T08:15:30.123456Z`.
+
+### Endpoints
+
+| Method | Endpoint | Description |
+|---|---|---|
+| `GET` | `/health` | Checks API and database availability. |
+| `POST` | `/transfers` | Creates a new transfer. |
+| `GET` | `/transfers/{id}` | Retrieves a transfer by ID. |
+| `PATCH` | `/transfers/{id}/cancel` | Cancels a pending transfer. |
+| `GET` | `/customers/{id}/transfers` | Lists a customer's transfers. |
+
+### The transfer object
+
+```json
+{
+  "id": 13,
+  "customerId": 1,
+  "recipientId": 1,
+  "amount": 66.67,
+  "fee": 2.00,
+  "total": 68.67,
+  "status": "PENDING",
+  "createdAt": "2026-12-09T08:15:30.123456Z"
+}
+```
+
+`status` is one of `PENDING`, `PAID`, `FAILED` or `CANCELLED`. New transfers
+always start as `PENDING`. `total` is `amount + fee`.
+
+### Create a Transfer
+
+`POST /transfers`
+
+Request body:
+
+```json
+{
+  "customerId": 1,
+  "recipientId": 1,
+  "amount": 66.67
+}
+```
+
+The fee is calculated by the server (3%, rounded half-up to the cent, minimum
+USD 2.00); clients cannot set it. In the example above, 3% of 66.67 is only
+2.0001, so the minimum applies: fee `2.00`, total `68.67`.
+
+**Responses:**
+- `201 Created`: transfer created. The body is the transfer object and a
+  `Location: /transfers/{id}` header points at it.
+- `400 Bad Request`: see the table below.
+
+| Problem | `message` / `details` |
+|---|---|
+| Amount below 10.00 | `Validation failed` / `amount: must be at least 10.00` |
+| Amount above 1000.00 | `Validation failed` / `amount: must be at most 1000.00` |
+| More than 2 decimal places | `Validation failed` / `amount: must have at most 2 decimal places` |
+| Missing field | `Validation failed` / `customerId: is required` (one entry per missing field) |
+| Unknown customer | `Customer 999 does not exist` |
+| Recipient missing or owned by another customer | `Recipient 3 does not exist or does not belong to customer 1` |
+| Body missing, not JSON, or wrong type (e.g. `"amount": "abc"`) | `Request body is missing or is not valid JSON` |
+
+### Get a Transfer
+
+`GET /transfers/{id}`
+
+**Responses:**
+- `200 OK`: the transfer object.
+- `400 Bad Request`: the id is not a number, e.g. `Invalid value 'abc' for parameter 'id'`.
+- `404 Not Found`: `Transfer 999 not found`.
+
+### Cancel a Transfer
+
+`PATCH /transfers/{id}/cancel`
+
+Cancels a transfer if its current status is `PENDING`. The check and the
+change happen in one atomic database statement.
+
+**Responses:**
+- `200 OK`: the transfer object, now with status `CANCELLED`.
+- `404 Not Found`: `Transfer 999 not found`.
+- `409 Conflict`: the transfer is not `PENDING` (including one that is already
+  cancelled), e.g. `Transfer 1 cannot be cancelled because its status is PAID`.
+
+### List Customer Transfers
+
+`GET /customers/{id}/transfers`
+
+Returns an array of transfer objects, newest first. A customer with no
+transfers returns `[]`.
+
+**Query parameters:**
+
+| Parameter | Required | Description |
+|---|---|---|
+| `status` | No | Filters by `PENDING`, `PAID`, `FAILED` or `CANCELLED` (case-sensitive). |
+
+Example:
+
+`GET /customers/3/transfers?status=PENDING`
+
+**Responses:**
+- `200 OK`: transfers retrieved (possibly an empty array).
+- `400 Bad Request`: invalid status filter, e.g.
+  `Invalid value 'BOGUS' for parameter 'status'. Allowed values: [PENDING, PAID, FAILED, CANCELLED]`.
+- `404 Not Found`: `Customer 999 not found`.
+
+### Health Check
+
+`GET /health`
+
+Opens a real database connection and validates it (waiting at most 2 seconds;
+connection attempts time out after 3 seconds), so it reports quickly when the
+database is down.
+
+**Responses:**
+- `200 OK`: `{ "status": "ok" }`
+- `503 Service Unavailable`: `{ "status": "error", "message": "Database unreachable" }`
+
+This endpoint has its own small response shape and does not use the error
+format below.
+
+### Error Responses
+
+All errors from the transfer endpoints share one structure. `details` is a list
+of strings: one entry per failed field for validation errors, and empty (`[]`)
+otherwise.
+
+```json
+{
+  "status": 400,
+  "message": "Validation failed",
+  "details": ["amount: must be at least 10.00"]
+}
+```
+
+```json
+{
+  "status": 404,
+  "message": "Transfer 999 not found",
+  "details": []
+}
+```
+
+| Status | Used for |
+|---|---|
+| `400` | Validation failures, malformed input, unknown customer or bad recipient in a request body, bad path or query values. |
+| `404` | A resource named in the URL does not exist. |
+| `409` | The request conflicts with the resource's current state (cancelling a non-pending transfer). |
+
+Unexpected server errors (`500`) do not yet use this shape; see "What I'd do
+next".
 
 ## Key decisions
 
@@ -80,8 +274,6 @@ _TODO_
 - **The fee preview duplicates the backend rule** for instant feedback; the server's
   calculation is authoritative. A `/fees/preview` endpoint would remove the duplication.
 
-
-
 ## Assumptions
 
 - The fee is rounded **half-up** to the nearest cent (e.g. 3% of USD 101.50
@@ -114,6 +306,7 @@ Requires Docker.
 
 The API is then available at http://localhost:8080 (try `GET /health`). PostgreSQL
 starts first; `db/schema.sql` and `db/seed.sql` are loaded automatically on first start.
+Ready-made requests for every endpoint are in `requests.http`.
 
 Run the three reporting queries:
 
@@ -126,7 +319,6 @@ For frontend development with hot reload, run `npm install && npm run dev` insid
 `frontend/` while the API is up.
 
 ## How to run the tests
-
 
 Requires Docker (the integration tests start a real PostgreSQL with Testcontainers).
 
@@ -141,10 +333,15 @@ Requires Docker (the integration tests start a real PostgreSQL with Testcontaine
 
 - The "database unreachable → `/health` returns 503" path was verified manually, not
   by an automated test.
+- The frontend has no automated tests.
+- Interactive API documentation (Swagger UI / OpenAPI) is not set up. The API Reference above cover every endpoint.
 
 ## What I'd do next
 
 - Pagination on the transfers list.
 - Idempotency keys on `POST /transfers` so retries can't create duplicates.
+- Replace the hand-run SQL with Flyway migrations.
 - A catch-all handler so unexpected errors also use the `ApiError` shape.
+- Add Spring Boot Actuator for real monitoring alongside the custom `/health`.
 - Component and end-to-end tests for the page.
+- Generate OpenAPI docs with springdoc so the API Reference can't drift from the code.
