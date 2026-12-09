@@ -72,6 +72,14 @@ _TODO_
 - **CI runs the tests and a Docker Compose smoke test** on every push, proving the
   README's start command works on a clean machine.
 
+- **Frontend (Next.js, one page):** create a transfer with a live fee *preview*, view a
+  customer's transfers, cancel pending ones. API calls go through a Next.js rewrite
+  (`/api/*`) so no CORS configuration is needed. The page runs as its own container in
+  Docker Compose (multi-stage build, standalone output, non-root user). All fetch logic lives in
+  `src/lib/api.ts`.
+- **The fee preview duplicates the backend rule** for instant feedback; the server's
+  calculation is authoritative. A `/fees/preview` endpoint would remove the duplication.
+
 
 
 ## Assumptions
@@ -112,7 +120,10 @@ Run the three reporting queries:
     docker compose exec db psql -U transfers_user -d transfers -f /db/queries.sql
 
 Reset to a fresh, re-seeded database: `docker compose down && docker compose up`.
-Ready-made requests for every endpoint are in `requests.http`.
+
+The web page is at http://localhost:3000 (it starts with the rest of the stack).
+For frontend development with hot reload, run `npm install && npm run dev` inside
+`frontend/` while the API is up.
 
 ## How to run the tests
 
@@ -136,3 +147,4 @@ Requires Docker (the integration tests start a real PostgreSQL with Testcontaine
 - Pagination on the transfers list.
 - Idempotency keys on `POST /transfers` so retries can't create duplicates.
 - A catch-all handler so unexpected errors also use the `ApiError` shape.
+- Component and end-to-end tests for the page.
