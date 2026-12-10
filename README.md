@@ -297,6 +297,14 @@ next".
   `CANCELLED`); anything else returns `400` listing the allowed values.
 - Cancelling a transfer that is already `CANCELLED` returns `409`, not `200`.
 
+- Only `PENDING → CANCELLED` is implemented. `PAID` and `FAILED` would be set by a
+  payment-provider integration (out of scope); the seed data includes them so
+  listing, filtering and the reporting queries have realistic data.
+
+- **Recipients are per-customer saved contacts, not accounts.** A `recipients` row
+  belongs to exactly one customer, as the brief describes. A person who is both a
+  customer and someone's recipient is not linked across the two tables.
+
 ## How to run
 
 Requires Docker.
@@ -345,3 +353,6 @@ Requires Docker (the integration tests start a real PostgreSQL with Testcontaine
 - Add Spring Boot Actuator for real monitoring alongside the custom `/health`.
 - Component and end-to-end tests for the page.
 - Generate OpenAPI docs with springdoc so the API Reference can't drift from the code.
+- Authentication and per-customer access control.
+- Optionally link a recipient to an existing customer (nullable `linked_customer_id`)
+  if Wiremit needs to know when a recipient is also a customer.
